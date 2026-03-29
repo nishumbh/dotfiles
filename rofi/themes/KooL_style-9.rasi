@@ -63,14 +63,14 @@ prompt {
     text-color: 		            @IMG;
 }
 
-textbox-prompt-colon {
-    expand: 			            false;
-    str: 			                "";
-    border-radius:                  100%;
-    background-color:               @SEL;
-    text-color:                     @FG;
-    padding:                        8px 12px 8px 12px;
-}
+// textbox-prompt-colon {
+//     expand: 			            false;
+//     str: 			                "";
+//     border-radius:                  100%;
+//     background-color:               @SEL;
+//     text-color:                     @FG;
+//     padding:                        8px 12px 8px 12px;
+// }
 
 entry {
     background-color:               @BG;
@@ -78,8 +78,8 @@ entry {
     placeholder-color:              @FG;
     expand:                         true;
     horizontal-align:               0;
-    placeholder:                    "Search     👀 NOTE: CTRL TAB to change MODE";
-    blink:                          true;
+    placeholder:                    "Search";
+    blink:                          false;
     border:                  	    0px 0px 2px 0px;
     border-color:                   @BDR;
     border-radius:                  10px;
@@ -87,7 +87,8 @@ entry {
 }
 
 inputbar {
-	children: 		                [ textbox-prompt-colon, entry ];
+	// children: 		                [ textbox-prompt-colon, entry ];
+	children: 		                [ entry ];
     background-color:               @BG;
     text-color:                     @FG;
     expand:                         false;
