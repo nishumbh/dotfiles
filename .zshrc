@@ -37,6 +37,13 @@ alias temp="cd ~/dev/temp/"
 alias docs="cd ~/dev/docs/"
 [[ "$TERM" == "xterm-kitty" ]] && alias ssh="TERM=xterm-256color ssh"
 
+# Nvim Aliases
+
+alias v="nvim"
+alias nv="nvim"
+
+
+
 # -------------------------- 
 # SSH SIGNING FOR GITHUB
 # -------------------------- 
