@@ -1,0 +1,21 @@
+#!/bin/bash
+# Choose whether the NVIDIA GPU is on or off. Saved across reboots; applies at the next restart.
+#   gpu-mode            show the setting and what is running now
+#   gpu-mode on|off     set it
+#   gpu-mode toggle     flip it
+FLAG=/etc/gpu-on-at-boot                      # exists = on. Read by the udev rule at boot
+DEV=/sys/bus/pci/devices/0000:01:00.0
+setting() { [ -e "$FLAG" ] && echo on || echo off; }
+now()     { [ -e "$DEV/driver" ] && echo on || echo off; }
+
+case ${1:-status} in
+    status) echo "GPU setting: $(setting)   running now: $(now)"; exit ;;
+    on|off|toggle) ;;
+    *) echo "usage: gpu-mode [status|on|off|toggle]" >&2; exit 1 ;;
+esac
+[ "$EUID" -eq 0 ] || exec sudo "$0" "$1"
+want=$1
+[ "$want" = toggle ] && { [ "$(setting)" = on ] && want=off || want=on; }
+if [ "$want" = on ]; then touch "$FLAG"; else rm -f "$FLAG"; fi
+echo "GPU setting: $want   running now: $(now)"
+[ "$want" = "$(now)" ] || echo "Restart to apply."

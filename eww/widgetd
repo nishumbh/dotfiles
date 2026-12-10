@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Keep the eww desk_* widgets behind all windows (i3 ignores eww's own :stacking "bg").
+Their positions are the :geometry lines in eww.yuck. Sleeps unless windows change.
+--check prints the stacking order, bottom first."""
+import sys, time
+from Xlib import X, display
+
+d = display.Display()
+root = d.screen().root
+
+def name(w):
+    try:
+        n = w.get_wm_name() or ""
+        return n if isinstance(n, str) else n.decode(errors="replace")
+    except Exception:
+        return ""
+
+def widgets():
+    return [w for w in root.query_tree().children if name(w).startswith("Eww - desk_")]
+
+if "--check" in sys.argv:
+    for i, w in enumerate(root.query_tree().children):
+        if w.get_attributes().map_state == X.IsViewable and w.get_geometry().width > 50:
+            print(i, name(w)[:24] or "(i3 frame / other)")
+    sys.exit()
+
+for _ in range(50):                  # wait up to 5 s for all of them
+    if len(widgets()) >= 4:
+        break
+    time.sleep(0.1)
+mine = {w.id: w for w in widgets()}
+
+def keep_below():
+    """Lower the widgets again if any visible window has ended up underneath one of them."""
+    left = set(mine)
+    for w in root.query_tree().children:
+        if w.id in left:
+            left.remove(w.id)
+            if not left:
+                return                       # all widgets are below everything visible
+        elif w.id not in mine:
+            try:
+                a = w.get_attributes()
+                if a.map_state == X.IsViewable and a.win_class == X.InputOutput:
+                    break
+            except Exception:                # closed meanwhile
+                pass
+    for w in mine.values():
+        w.configure(stack_mode=X.Below)
+
+root.change_attributes(event_mask=X.SubstructureNotifyMask)    # tell us when windows move or appear
+while mine:
+    try:
+        keep_below()
+        d.flush()
+        while d.next_event().type not in (X.ConfigureNotify, X.MapNotify):
+            pass
+    except Exception:                # widgets closed: exit, launch.sh starts a new one
+        break

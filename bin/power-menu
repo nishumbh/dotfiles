@@ -1,0 +1,21 @@
+#!/bin/sh
+# Lock, sleep, log out, restart or shut down.  Super+Escape
+# 'power-menu bar' opens it under the bar button instead of mid-screen
+place='*{}'
+[ "$1" = bar ] && place='window { location: northeast; anchor: northeast; x-offset: -8px; y-offset: 36px; }'
+choice=$(printf '󰌾  Lock\n󰒲  Sleep\n󰍃  Log out\n󰜉  Restart\n󰐥  Shut down\n' |
+    rofi -dmenu -i -no-custom -p Power -theme-str 'window { width: 20%; } listview { lines: 5; } inputbar { enabled: false; }' \
+         -theme-str "$place") || exit 0
+# The confirm box opens mid-screen. click-to-exit is off for it: the menu closes on mouse
+# press, so the release of that same click would otherwise dismiss the box at once.
+sure() {
+    [ "$(printf 'No\nYes\n' | rofi -dmenu -i -no-custom -no-click-to-exit -p "$1?" \
+         -theme-str 'window { width: 20%; } listview { lines: 2; }')" = Yes ]
+}
+case $choice in
+    *Lock)        exec "$HOME/.local/bin/lock-screen" ;;
+    *Sleep)       exec systemctl suspend ;;            # xss-lock locks first
+    *"Log out")   sure "Log out" && exec i3-msg exit ;;
+    *Restart)     sure "Restart" && exec systemctl reboot ;;
+    *"Shut down") sure "Shut down" && exec systemctl poweroff ;;
+esac

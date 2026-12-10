@@ -1,0 +1,33 @@
+#!/bin/bash
+# Turn the NVIDIA dGPU (RTX 3050, 0000:01:00.0) fully off until the next reboot.
+# Run it from a text console (Ctrl+Alt+F3), because it restarts the display manager
+# and closes your graphical session. Rebooting brings the GPU back with no extra steps.
+set -e
+GPU=0000:01:00.0
+DEV=/sys/bus/pci/devices/$GPU
+
+[ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
+
+if [ ! -e "$DEV/driver" ]; then
+    echo "GPU is already off (power state: $(cat $DEV/power/runtime_status))"
+    exit 0
+fi
+
+echo "Stopping display manager (your session will close)..."
+systemctl stop lightdm
+systemctl stop nvidia-powerd nvidia-persistenced 2>/dev/null || true
+sleep 2
+
+# Stop any driver from binding to the GPU again (this resets at reboot)
+echo none > "$DEV/driver_override"
+[ -e "$DEV/driver" ] && echo "$GPU" > "$DEV/driver/unbind"
+
+# Unload the NVIDIA kernel modules
+modprobe -r nvidia_drm nvidia_uvm nvidia_modeset nvidia || echo "warning: some nvidia modules still loaded"
+
+# With no driver bound, let the PCI core put the card into D3cold (powered off)
+echo auto > "$DEV/power/control"
+
+systemctl start lightdm
+sleep 3
+echo "GPU power state: $(cat $DEV/power/runtime_status)  (should say 'suspended')"

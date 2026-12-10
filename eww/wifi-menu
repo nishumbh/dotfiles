@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Wi-Fi picker in rofi.   wifi-menu [--list]
+list() { nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID dev wifi list --rescan auto |
+    awk -F: '{ s=$4; for(i=5;i<=NF;i++) s=s ":" $i; gsub(/\\:/,":",s); gsub(/\\\\/,"\\",s)
+               if (s!="" && !seen[s]++) printf "%s\t%s\t%s\t%s\n", $1, $2, ($3=="" ? "open" : $3), s }'; }
+# connected first, then saved networks, then the rest (each strongest first)
+sorted() { list | awk -F'\t' 'NR==FNR { saved[$0]=1; next }
+    { print ($1=="*" ? 0 : ($4 in saved) ? 1 : 2) "\t" $0 }' <(nmcli -g NAME connection show | sed 's/\\\(.\)/\1/g') - |
+    sort -s -t$'\t' -k1,1n -k3,3nr | cut -f2-; }
+[ "$1" = --list ] && { sorted; exit; }
+mapfile -t nets < <(sorted)
+if [ "$(nmcli radio wifi)" = enabled ]; then toggle="Turn Wi-Fi off"; else toggle="Turn Wi-Fi on"; fi
+i=$( { echo "$toggle"; echo "Network settings"
+       for n in "${nets[@]}"; do IFS=$'\t' read -r use sig sec ssid <<<"${n/#$'\t'/ $'\t'}"
+           printf '%s %3s%%  %s%s\n' "$([ "$use" = '*' ] && echo '●' || echo ' ')" "$sig" "$ssid" "$([[ $sec == WPA* || $sec == WEP* ]] && echo '  󰌾')"
+       done; } | rofi -dmenu -i -no-custom -format i -p Wi-Fi -selected-row 2 ) || exit 0
+if [ "$i" -eq 0 ]; then nmcli radio wifi "$([ "$toggle" = "Turn Wi-Fi on" ] && echo on || echo off)"; exit; fi
+if [ "$i" -eq 1 ]; then exec nm-connection-editor; fi
+i=$((i - 2))
+ssid=${nets[$i]##*$'\t'}
+if nmcli -g NAME connection show | grep -qxF -- "$ssid"; then
+    out=$(nmcli connection up id "$ssid" 2>&1)
+elif [[ ${nets[$i]} == *WPA* || ${nets[$i]} == *WEP* ]]; then
+    pw=$(rofi -dmenu -password -p "Password for $ssid" </dev/null) || exit 0
+    out=$(printf '%s\n' "$pw" | nmcli --ask device wifi connect "$ssid" 2>&1)
+else
+    out=$(nmcli device wifi connect "$ssid" 2>&1)
+fi && msg="Connected to $ssid" || msg="Could not connect to $ssid"
+notify-send "Wi-Fi" "$msg"

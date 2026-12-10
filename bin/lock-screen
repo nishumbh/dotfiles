@@ -1,0 +1,21 @@
+#!/bin/sh
+# Lock with a live clock and kanagawa password ring; plain i3lock if that fails.
+# xss-lock runs this as:  lock-screen --nofork
+IMG=$HOME/.config/i3/lockscreen.png
+FONT="FantasqueSansM Nerd Font Mono"
+
+"$HOME/.local/bin/i3lock-color" "$@" --nofork --image="$IMG" \
+    --clock --indicator --radius=140 --ring-width=9 \
+    --time-str="%H:%M" --date-str="%a, %d %b" \
+    --time-font="$FONT" --date-font="$FONT" --verif-font="$FONT" --wrong-font="$FONT" \
+    --time-size=64 --date-size=20 --verif-size=26 --wrong-size=26 \
+    --time-color=DCD8E4ff --date-color=B9B2C6ff --verif-color=DCD8E4ff --wrong-color=D0747Fff \
+    --inside-color=20202Ee6 --ring-color=C9A24Aff --line-uses-inside --separator-color=00000000 \
+    --keyhl-color=A897BCff --bshl-color=D0747Fff \
+    --insidever-color=20202Ee6 --ringver-color=A897BCff \
+    --insidewrong-color=20202Ee6 --ringwrong-color=D0747Fff \
+    --verif-text="checking" --wrong-text="nope" --noinput-text="" --lock-text="" &
+pid=$!
+# let the locker alone hold xss-lock's "don't suspend yet" handle
+[ -n "$XSS_SLEEP_LOCK_FD" ] && eval "exec $XSS_SLEEP_LOCK_FD<&-" 2>/dev/null
+wait $pid || exec i3lock --nofork --image="$IMG"

@@ -1,0 +1,3 @@
+#!/bin/sh
+echo
+i3-msg -t subscribe -m '["mode"]' | jq --unbuffered -r 'if .change == "default" then "" else .change end'

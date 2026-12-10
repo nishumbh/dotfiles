@@ -1,0 +1,5 @@
+#!/bin/sh
+# One JSON line of workspaces each time they change.
+list() { i3-msg -t get_workspaces | jq -c '[.[] | {name, focused, urgent}]'; }
+list
+i3-msg -t subscribe -m '["workspace"]' | while read -r _; do list; done

@@ -20,8 +20,24 @@
 /* You can manually change here or you can use rofi theme selector SUPER SHIFT E */
 
 
-//@theme "~/.config/rofi/themes/KooL_style-4.rasi"
-//@theme "~/.config/rofi/themes/KooL_style-8.rasi"
-//@theme "~/.config/rofi/themes/KooL_style-2-Light.rasi"
-//@theme "~/.config/rofi/themes/KooL_style-15-solarized.rasi"
-@theme "~/.config/rofi/themes/KooL_style-9.rasi"
+@theme "~/.config/rofi/themes/dusty.rasi"
+
+/* Settings and vim keys (kept here so changing theme does not drop them) */
+configuration {
+    display-drun: 		            "";
+    drun-display-format:            "{name}";
+    disable-history:                false;
+    click-to-exit: 		            true;
+    location:                       0;
+    hover-select:               	true;
+    me-select-entry:            	"MouseSecondary";
+    me-accept-entry:            	"MousePrimary";
+    /* ---- Vim Keybindings ---- */
+    kb-row-up:                   "Up,Control+k,Shift+Tab";
+    kb-row-down:                 "Down,Control+j";
+    kb-accept-entry:             "Control+m,Return,KP_Enter";
+    kb-remove-to-eol:            "Control+Shift+e";
+    /* kb-mode-next:             "Shift+Right,Control+Tab,Control+l"; */
+    /* kb-mode-previous:         "Shift+Left,Control+ISO_Left_Tab,Control+h"; */
+    kb-remove-char-back:         "BackSpace";
+}

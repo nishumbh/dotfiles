@@ -1,0 +1,18 @@
+#!/bin/sh
+# Panel of recent notifications.   notif-panel [open|close|toggle|clear|rm ID]
+EWW=$HOME/.local/bin/eww
+[ -e "$HOME/.config/eww/.eco" ] && C="-c ${XDG_RUNTIME_DIR}/eww-eco" || C=
+list() {
+    dunstctl history | jq -c --argjson up "$(cut -d' ' -f1 /proc/uptime)" '
+        [ .data[0][] | (($up - .timestamp.data / 1000000) / 60 | floor) as $m |
+          { id: .id.data, app: .appname.data, title: .summary.data, body: (.body.data | gsub("<[^>]*>"; "")),
+            age: (if $m < 1 then "now" elif $m < 60 then "\($m) min ago" else "\($m / 60 | floor) h ago" end) } ]'
+}
+cmd=${1:-toggle}
+if [ "$cmd" = toggle ]; then $EWW $C active-windows | grep -q '^notifs:' && cmd=close || cmd=open; fi
+case $cmd in
+    open)  dunstctl close-all; sleep 0.1; $EWW $C update notifs="$(list)"; $EWW $C open notifs ;;
+    close) $EWW $C close notifs ;;
+    clear) dunstctl history-clear; $EWW $C update notifs='[]' ;;
+    rm)    case $2 in *[!0-9]*|"") exit 1 ;; esac; dunstctl history-rm "$2"; $EWW $C update notifs="$(list)" ;;
+esac

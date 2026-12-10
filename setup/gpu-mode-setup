@@ -1,0 +1,29 @@
+#!/bin/bash
+# One-time setup: GPU on/off as a saved setting (gpu-mode and the desktop widget buttons).
+#   gpu-mode-setup          install (the GPU stays off at boot until you choose on)
+#   gpu-mode-setup --undo   remove: GPU on at every boot
+set -e
+[ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
+SRC=$(dirname "$(readlink -f "$0")")/../system
+RULE=/etc/udev/rules.d/05-nvidia-off-by-default.rules
+SUDO=/etc/sudoers.d/zz-nish-gpu-mode
+
+if [ "$1" = --undo ]; then
+    rm -f "$RULE" "$SUDO" /usr/local/bin/gpu-mode /etc/gpu-on-at-boot
+    systemctl unmask nvidia-fallback.service
+    udevadm control --reload
+    echo "Removed. The GPU will be on at the next boot."
+    exit 0
+fi
+
+tmp=$(mktemp)
+echo 'nish ALL=(root) NOPASSWD: /usr/local/bin/gpu-mode on, /usr/local/bin/gpu-mode off, /usr/local/bin/gpu-mode toggle' > "$tmp"
+visudo -cqf "$tmp"
+install -o root -g root -m 755 "$SRC/gpu-mode" /usr/local/bin/gpu-mode
+install -o root -g root -m 644 "$SRC/05-nvidia-off-by-default.rules" "$RULE"
+install -o root -g root -m 440 "$tmp" "$SUDO"
+rm -f "$tmp"
+# this service would load nouveau (and wake the GPU) when nvidia is not loaded
+systemctl mask nvidia-fallback.service
+udevadm control --reload
+echo "Installed. $(/usr/local/bin/gpu-mode)"

@@ -1,0 +1,9 @@
+[Unit]
+Description=Apply power settings for charger state
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/power-auto
+
+[Install]
+WantedBy=multi-user.target

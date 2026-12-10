@@ -1,0 +1,187 @@
+(defwindow bar
+  :monitor 0
+  :geometry (geometry :x "0%" :y "0%" :width "100%" :height "30px" :anchor "top center")
+  :stacking "fg"
+  :windowtype "dock"
+  :wm-ignore false
+  :reserve (struts :side "top" :distance "30px")
+  (centerbox :class "bar"
+    (box :halign "start" :space-evenly false
+      (for w in workspaces
+        (button :valign "center" :class "ws ${w.focused ? 'focused' : ''} ${w.urgent ? 'urgent' : ''}"
+                :onclick "i3-msg workspace '${w.name}'"
+          {w.name}))
+      (label :class "mode" :text mode))
+    (label :class "clock" :valign "center" :text clock)
+    (box :halign "end" :space-evenly false :spacing 6
+      ;; network: symbol, name on hover, click for the Wi-Fi menu
+      (eventbox :onhover "$HOME/.local/bin/eww update net_open=true"
+                :onhoverlost "$HOME/.local/bin/eww update net_open=false"
+        (button :class "chip net" :valign "center" :onclick "setsid -f ~/.config/eww/wifi-menu"
+          (box :space-evenly false
+            (label :class "sym" :text {matches(network, "^W:") ? "󰖩" : matches(network, "^ETH") ? "󰈀" : "󰖪"})
+            (revealer :reveal net_open :transition "slideleft" :duration "200ms"
+              (label :class "detail" :text {replace(network, "^W: ", "")})))))
+      ;; battery: symbol, percentage on hover; bright red and always shown when very low
+      (eventbox :onhover "$HOME/.local/bin/eww update bat_open=true"
+                :onhoverlost "$HOME/.local/bin/eww update bat_open=false"
+        (box :space-evenly false :valign "center" :class "chip bat ${(!matches(battery, "CHG|FULL") && replace(battery, "[^0-9]", "") < 15) ? 'low' : ''}"
+          (label :class "sym" :text {matches(battery, "CHG|FULL") ? "󰂄" : replace(battery, "[^0-9]", "") < 15 ? "󰂃" : replace(battery, "[^0-9]", "") < 25 ? "󰁻" : replace(battery, "[^0-9]", "") < 35 ? "󰁼" : replace(battery, "[^0-9]", "") < 45 ? "󰁽" : replace(battery, "[^0-9]", "") < 55 ? "󰁾" : replace(battery, "[^0-9]", "") < 65 ? "󰁿" : replace(battery, "[^0-9]", "") < 75 ? "󰂀" : replace(battery, "[^0-9]", "") < 85 ? "󰂁" : replace(battery, "[^0-9]", "") < 95 ? "󰂂" : "󰁹"})
+          (revealer :reveal {bat_open || (!matches(battery, "CHG|FULL") && replace(battery, "[^0-9]", "") < 15)} :transition "slideleft" :duration "200ms"
+            (label :class "detail" :text "${replace(battery, "[^0-9]", "")}%"))))
+      ;; volume and brightness: scroll to change
+      (eventbox :onhover "$HOME/.local/bin/eww update v_open=true"
+                :onhoverlost "$HOME/.local/bin/eww update v_open=false"
+                :onscroll "$HOME/.local/bin/osd volume {}"
+                :onclick "$HOME/.local/bin/osd volume mute"
+        (box :space-evenly false :valign "center" :class "chip vol"
+          (label :class "sym" :text {vol.muted ? "󰖁" : vol.level < 34 ? "󰕿" : vol.level < 67 ? "󰖀" : "󰕾"})
+          (revealer :reveal v_open :transition "slideleft" :duration "200ms"
+            (label :class "detail" :text "${vol.level}%"))))
+      (eventbox :onhover "$HOME/.local/bin/eww update b_open=true"
+                :onhoverlost "$HOME/.local/bin/eww update b_open=false"
+                :onscroll "$HOME/.local/bin/osd brightness {}"
+        (box :space-evenly false :valign "center" :class "chip bright"
+          (label :class "sym" :text {bright < 34 ? "󰃞" : bright < 67 ? "󰃟" : "󰃠"})
+          (revealer :reveal b_open :transition "slideleft" :duration "200ms"
+            (label :class "detail" :text "${bright}%"))))
+      ;; system stats: hidden until you hover the gauge icon
+      (eventbox :onhover "$HOME/.local/bin/eww update stats_open=true"
+                :onhoverlost "$HOME/.local/bin/eww update stats_open=false"
+        (box :space-evenly false
+          (label :class "chip stats-icon" :valign "center" :text "󰓅")
+          (revealer :reveal stats_open :transition "slideright" :duration "200ms"
+            (box :space-evenly false :spacing 6 :class "stats"
+            (label :class "chip cpu" :valign "center" :text {replace(cpu, "CPU", "󰻠")} :tooltip cpu_tip)
+            (label :class "chip gpu" :valign "center" :text {replace(gpu, "GPU", "󰢮")} :tooltip gpu_tip)
+            (label :class "chip ram" :valign "center" :text {replace(ram, "RAM", "󰍛")} :tooltip ram_tip)
+            (label :class "chip disk" :valign "center" :text {replace(disk, "DISK", "󰋊")})))))
+      (button :class "chip leaf ${eco_on ? 'on' : ''}" :valign "center" :tooltip "Super eco (Alt+Shift+P)"
+              :onclick "setsid -f $HOME/.local/bin/super-eco toggle" "󰌪")
+      (systray :icon-size 16 :spacing 4)
+      (button :class "chip pwr" :valign "center" :tooltip "Power (Super+Escape)"
+              :onclick "setsid -f $HOME/.local/bin/power-menu bar" "󰐥"))))
+
+(defvar stats_open false)
+(defvar eco_on false)
+(defvar v_open false)
+(defvar b_open false)
+(defpoll vol :interval "5s" :initial `{"level":0,"muted":false}` "$HOME/.local/bin/osd volume get")
+(defpoll bright :interval "10s" :initial "100" "$HOME/.local/bin/osd brightness get")
+(defvar bat_open false)
+(defvar net_open false)
+(deflisten workspaces :initial "[]" "~/.config/eww/workspaces")
+(deflisten mode :initial "" "~/.config/eww/mode")
+(defpoll cpu :interval "30s" "/home/nish/.config/i3/scripts/status cpu")
+(defpoll ram :interval "30s" "/home/nish/.config/i3/scripts/status memory")
+(defpoll disk :interval "60s" "/home/nish/.config/i3/scripts/status disk")
+(defpoll battery :initial "BAT 100%" :interval "10s" "/home/nish/.config/i3/scripts/status battery")
+(defpoll network :interval "30s" "/home/nish/.config/i3/scripts/status network")
+(defpoll clock :interval "20s" "/home/nish/.config/i3/scripts/status clock")
+(defpoll gpu :interval "30s" "/home/nish/.config/eww/details gpu-short")
+(defpoll cpu_tip :run-while stats_open :interval "5s" "PRINT=1 /home/nish/.config/eww/details cpu")
+(defpoll gpu_tip :run-while stats_open :interval "30s" "PRINT=1 /home/nish/.config/eww/details gpu")
+(defpoll ram_tip :run-while stats_open :interval "10s" "PRINT=1 /home/nish/.config/eww/details ram")
+
+;; ---- desktop widgets (behind windows) ----
+(defpoll big_time :interval "10s" "date +%H:%M")
+(defpoll big_date :interval "60s" "date '+%A, %d %B'")
+
+(defwidget ring [value icon class]
+  (circular-progress :class "ring ${class}" :value value :thickness 7 :start-at 75
+    (label :class "ring-icon" :text icon)))
+
+(defwindow desk_clock
+  :monitor 0 :stacking "bg" :wm-ignore true :windowtype "desktop"
+  :geometry (geometry :x "60px" :y "80px" :width "460px" :height "204px" :anchor "top left")
+  (box :class "card" :orientation "v" :space-evenly false
+    (label :class "big-time" :vexpand true :valign "end" :text big_time)
+    (label :class "big-date" :vexpand true :valign "start" :text big_date)))
+
+(defpoll power :interval "10s" :initial `{"cpu":"","gpu":"","gpu_now":""}` "~/.config/eww/power-state")
+
+(defwidget stat [value icon class text]
+  (box :orientation "v" :space-evenly false :spacing 6
+    (ring :class class :icon icon :value value)
+    (label :class "stat-text" :text text)))
+
+(defwidget pbtn [kind mode text]
+  (button :class "pbtn ${(kind == 'cpu' ? power.cpu : power.gpu) == mode ? 'active' : ''}"
+          :onclick "setsid -f $HOME/.config/eww/power-action ${kind} ${mode}"
+    text))
+
+(defwindow desk_stats
+  :monitor 0 :stacking "bg" :wm-ignore true :windowtype "desktop"
+  :geometry (geometry :x "-60px" :y "80px" :width "460px" :height "204px" :anchor "top right")
+  (box :class "card" :orientation "v" :space-evenly false :spacing 14
+    (box :space-evenly true :spacing 18
+      (stat :class "cpu" :icon "󰻠" :value {EWW_CPU.avg} :text "CPU ${round(EWW_CPU.avg, 0)}%")
+      (stat :class "ram" :icon "󰍛" :value {100 - (EWW_RAM.available_mem * 100 / EWW_RAM.total_mem)}
+            :text "RAM ${round(100 - (EWW_RAM.available_mem * 100 / EWW_RAM.total_mem), 0)}%")
+      (stat :class "disk" :icon "󰋊" :value {EWW_DISK["/"].used_perc} :text "Disk ${round(EWW_DISK["/"].used_perc, 0)}%")
+      (stat :class "bat" :icon "󰁹" :value {replace(battery, "[^0-9]", "")} :text "Bat ${replace(battery, "[^0-9]", "")}%"))
+    (box :space-evenly false :spacing 8
+      (label :class "row-name" :text "CPU")
+      (pbtn :kind "cpu" :mode "eco" :text "Eco")
+      (pbtn :kind "cpu" :mode "balanced" :text "Balanced")
+      (pbtn :kind "cpu" :mode "performance" :text "Performance"))
+    (box :space-evenly false :spacing 8
+      (label :class "row-name" :text "GPU")
+      (pbtn :kind "gpu" :mode "on" :text "On")
+      (pbtn :kind "gpu" :mode "off" :text "Off")
+      (label :class "row-name" :visible {power.gpu != power.gpu_now} :text "after restart"))))
+
+(defwindow desk_calendar
+  :monitor 0 :stacking "bg" :wm-ignore true :windowtype "desktop"
+  :geometry (geometry :x "60px" :y "300px" :width "460px" :height "216px" :anchor "top left")
+  (box :class "card"
+    (calendar :class "cal")))
+
+;; ---- music ----
+(deflisten media :initial `{"on":false,"playing":false,"title":"Nothing playing","artist":"","art":"","pos":0,"time":""}`
+  "$HOME/.config/eww/media listen")
+
+(defwidget mbtn [cmd icon]
+  (button :class "mbtn" :onclick "setsid -f $HOME/.config/eww/media ${cmd}" icon))
+
+(defwindow desk_music
+  :monitor 0 :stacking "bg" :wm-ignore true :windowtype "desktop"
+  :geometry (geometry :x "0px" :y "80px" :width "460px" :height "204px" :anchor "top center")
+  (box :class "card music" :space-evenly false :spacing 18
+    (eventbox :class "mopen" :cursor "pointer" :tooltip "Show what's playing"
+              :onclick "setsid -f $HOME/.config/eww/media open"
+    (box :class "art" :width 120 :height 120 :valign "center" :space-evenly false
+      (image :visible {media.art != ""} :path {media.art} :image-width 120 :image-height 120)
+      (label :visible {media.art == ""} :hexpand true :class "noart" :text "󰎆")))
+    (box :orientation "v" :space-evenly false :hexpand true :valign "center" :spacing 6
+      (eventbox :cursor "pointer" :onclick "setsid -f $HOME/.config/eww/media open"
+        (box :orientation "v" :space-evenly false :spacing 6
+          (label :class "mtitle" :xalign 0 :limit-width 28 :text {media.title})
+          (label :class "martist" :xalign 0 :limit-width 32 :text {media.artist})))
+      (progress :class "mbar" :value {media.pos})
+      (box :space-evenly false :spacing 6
+        (mbtn :cmd "previous" :icon "󰒮")
+        (mbtn :cmd "play-pause" :icon {media.playing ? "󰏤" : "󰐊"})
+        (mbtn :cmd "next" :icon "󰒭")
+        (label :class "mtime" :hexpand true :xalign 1 :text {media.time})))))
+
+;; ---- notification panel (click a notification, or Super+N) ----
+(defvar notifs `[]`)
+(defwindow notifs
+  :monitor 0 :stacking "fg" :wm-ignore true
+  :geometry (geometry :x "-10px" :y "40px" :width "520px" :height "640px" :anchor "top right")
+  (box :class "npanel" :orientation "v" :space-evenly false :spacing 10
+    (box :space-evenly false :spacing 8
+      (label :class "ntitle-main" :hexpand true :xalign 0 :text "Notifications")
+      (button :class "pbtn" :onclick "setsid -f $HOME/.config/eww/notif-panel clear" "Clear")
+      (button :class "pbtn" :onclick "setsid -f $HOME/.config/eww/notif-panel close" "Close"))
+    (scroll :vscroll true :hscroll false :vexpand true
+      (box :orientation "v" :space-evenly false :spacing 8
+        (label :visible {arraylength(notifs) == 0} :class "nmeta" :text "Nothing recent")
+        (for n in notifs
+          (box :class "nitem" :orientation "v" :space-evenly false :spacing 4
+            (box :space-evenly false
+              (label :class "nmeta" :hexpand true :xalign 0 :text "${n.app} · ${n.age}")
+              (button :class "nx" :tooltip "Remove" :onclick "setsid -f $HOME/.config/eww/notif-panel rm ${n.id}" "✕"))
+            (label :class "nhead" :xalign 0 :wrap true :show-truncated false :text {n.title})
+            (label :class "nbody" :xalign 0 :wrap true :show-truncated false :text {n.body})))))))

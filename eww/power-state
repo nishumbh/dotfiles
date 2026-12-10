@@ -1,0 +1,12 @@
+#!/bin/sh
+# {"cpu":"eco|balanced|performance|default","gpu":"on|off" (saved setting),"gpu_now":"on|off"}
+c=/sys/devices/system/cpu
+epp=$(cat $c/cpu0/cpufreq/energy_performance_preference)
+case $epp in power) m=eco ;; balance_power) m=balanced ;; performance) m=performance ;; *) m=default ;; esac
+[ -e /sys/bus/pci/devices/0000:01:00.0/driver ] && now=on || now=off
+if [ -e /usr/local/bin/gpu-mode ]; then
+    [ -e /etc/gpu-on-at-boot ] && g=on || g=off
+else
+    g=$now
+fi
+printf '{"cpu":"%s","gpu":"%s","gpu_now":"%s"}\n' "$m" "$g" "$now"

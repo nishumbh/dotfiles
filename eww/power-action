@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Buttons on the desktop widget.   power-action cpu eco|balanced|performance ; power-action gpu on|off
+BIN=/usr/local/bin
+# run without a password if the sudo rule allows it, otherwise ask in a small terminal
+run() {
+    if out=$(sudo -k -n "$@" 2>&1); then              # -k: ignore a cached password, test the rule itself
+        notify-send "Power" "$label: done"
+    elif [[ $out == *"password is required"* ]]; then
+        [ -x "$1" ] || set -- "$HOME/.local/bin/${1##*/}" "${@:2}"
+        exec kitty --class power-action -o remember_window_size=no -o initial_window_width=640 -o initial_window_height=320 \
+            bash -c 'sudo "$@"; echo; read -rsn1 -p "Press any key to close"' _ "$@"
+    else
+        notify-send -u critical "$label failed" "$out"
+    fi
+}
+label="$1 $2"
+case "$1 $2" in
+    "cpu eco")          run $BIN/cpu-mode eco 4 ;;
+    "cpu balanced")     run $BIN/cpu-mode balanced ;;
+    "cpu performance")  run $BIN/cpu-mode performance ;;
+    "gpu on"|"gpu off")                    # saved setting, applied at the next restart
+        if [ ! -x $BIN/gpu-mode ]; then
+            notify-send -u critical "GPU switch not set up" "Run once: pkexec ~/setup-scripts/gpu-mode-setup"; exit 1
+        fi
+        out=$(sudo -k -n $BIN/gpu-mode "$2" 2>&1) || { notify-send -u critical "$label failed" "$out"; exit 1; }
+        "$HOME/.local/bin/eww" update power="$("$HOME/.config/eww/power-state")"
+        [ -e /sys/bus/pci/devices/0000:01:00.0/driver ] && now=on || now=off
+        if [ "$now" = "$2" ]; then
+            notify-send "GPU is already $2" "No restart needed."
+        elif [ "$(printf 'Later\nRestart now\n' | rofi -dmenu -i -no-custom -no-click-to-exit -p "GPU $2 after restart" \
+                  -theme-str 'window { width: 24%; } listview { lines: 2; }')" = "Restart now" ]; then
+            systemctl reboot
+        fi ;;
+esac

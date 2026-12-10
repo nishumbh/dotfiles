@@ -1,0 +1,75 @@
+* { all: unset; font-family: "FantasqueSansM Nerd Font Mono"; font-size: 10.5pt; }
+.bar { background-color: #191924; color: #DCD8E4; padding: 0 8px; }
+.ws { min-width: 22px; min-height: 20px; margin-right: 4px; border-radius: 6px; color: #7D7791; }
+.ws:hover { background-color: #2B2A3B; color: #DCD8E4; }
+.ws.focused { background-color: #A897BC; color: #191924; }
+.ws.urgent { background-color: #D0747F; color: #191924; }
+.mode { color: #8F7BA6; padding: 0 8px; }
+.chip { background-color: #20202E; border-radius: 6px; padding: 2px 9px; }
+.chip:hover { background-color: #2B2A3B; }
+.cpu { color: #A897BC; } .gpu { color: #98AC88; } .ram { color: #8F7BA6; }
+.disk { color: #D9B866; } .bat { color: #98AC88; } .net { color: #8FAAB5; } .clock { color: #DCD8E4; }
+tooltip { background-color: #20202E; border: 2px solid #C9A24A; border-radius: 8px; padding: 8px 10px; }
+tooltip label { color: #DCD8E4; }
+/* right-click menus of tray icons */
+menu { background-color: #20202E; border: 2px solid #C9A24A; padding: 4px 0; }
+menuitem { padding: 5px 14px; color: #DCD8E4; }
+menuitem label { color: #DCD8E4; }
+menuitem:hover { background-color: #A897BC; }
+menuitem:hover label { color: #191924; }
+menuitem:disabled label { color: #7D7791; }
+menu separator { min-height: 1px; background-color: #4A4560; margin: 4px 8px; }
+menu check, menu radio { min-width: 14px; min-height: 14px; margin-right: 6px; }
+menu check:checked, menu radio:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); }
+menu arrow { min-width: 12px; min-height: 12px; -gtk-icon-source: -gtk-icontheme("pan-end-symbolic"); }
+.stats { padding-left: 6px; }
+.stats-icon { color: #A897BC; font-size: 13pt; padding: 0 9px; }
+.sym { font-size: 13pt; }
+.detail { padding-left: 6px; }
+.chip.bat.low { background-color: #FF1F1F; color: #FFFFFF; }
+/* desktop widgets */
+.card { background-color: #20202E; padding: 18px 24px; color: #DCD8E4; }
+.big-time { font-size: 54pt; font-weight: bold; color: #DCD8E4; }
+.big-date { font-size: 13pt; color: #A897BC; }
+.ring { min-width: 70px; min-height: 70px; background-color: #2B2A3B; }
+.ring-icon { font-size: 20pt; min-width: 70px; min-height: 70px; }
+.ring.cpu { color: #A897BC; } .ring.ram { color: #8F7BA6; } .ring.disk { color: #D9B866; } .ring.bat { color: #98AC88; }
+.cal { padding: 2px; }
+.cal.view, calendar { padding: 4px 8px; }
+calendar:selected { background-color: #685878; border-radius: 6px; }
+calendar.header { color: #A897BC; }
+calendar.button { color: #7D7791; padding: 0 6px; }
+calendar.highlight { color: #D9B866; }
+calendar:indeterminate { color: #4A4560; }
+.stat-text { font-size: 10pt; color: #B9B2C6; }
+.row-name { min-width: 36px; color: #7D7791; }
+.pbtn { background-color: #2B2A3B; color: #DCD8E4; padding: 4px 12px; }
+.pbtn:hover { background-color: #685878; }
+.pbtn.active { background-color: #A897BC; color: #191924; }
+.chip.leaf { color: #7D7791; font-size: 13pt; }
+.chip.leaf.on { background-color: #98AC88; color: #191924; }
+.chip.vol { color: #8F7BA6; } .chip.bright { color: #D9B866; }
+.npanel { background-color: #20202E; padding: 14px; color: #DCD8E4; }
+.ntitle-main { color: #A897BC; font-size: 13pt; }
+.nitem { background-color: #2B2A3B; padding: 10px 12px; }
+.nmeta { color: #7D7791; font-size: 9.5pt; }
+.nhead { font-weight: bold; }
+.nbody { color: #B9B2C6; }
+.nx { color: #7D7791; padding: 0 6px; }
+.nx:hover { background-color: #46293A; color: #D0747F; }
+
+/* power button */
+.pwr { color: #D0747F; }
+.pwr:hover { background-color: #46293A; }
+
+/* music widget */
+.music { padding: 18px; }
+.art { background-color: #2B2A3B; }
+.noart { font-size: 40pt; color: #4A4560; }
+.mtitle { font-size: 13pt; font-weight: bold; color: #DCD8E4; }
+.martist { color: #A897BC; }
+.mbar trough { min-height: 5px; background-color: #2B2A3B; border: none; }
+.mbar progress { min-height: 5px; background-color: #8F7BA6; border: none; }
+.mbtn { background-color: #2B2A3B; color: #DCD8E4; padding: 2px 12px; font-size: 13pt; }
+.mbtn:hover { background-color: #37344A; color: #C9A24A; }
+.mtime { color: #7D7791; font-size: 9pt; }

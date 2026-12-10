@@ -1,0 +1,3 @@
+#!/bin/sh
+# Show/hide a drop-down terminal (Alt+Shift+Return).
+i3-msg '[class="^dropdown$"] scratchpad show' 2>/dev/null | grep -q '"success": *true' || exec kitty --class dropdown

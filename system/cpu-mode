@@ -1,0 +1,103 @@
+#!/bin/bash
+# CPU power control for the Ryzen 5 5600H (6 cores / 12 threads, amd-pstate-epp).
+# Settings last until reboot (or until you change them).
+#
+# Presets:
+#   cpu-mode eco [cores]   battery saver: boost off, EPP=power, 2.4 GHz cap,
+#                          only [cores] physical cores online, each with both threads
+#                          (default 2 = CPUs 0-3)
+#   cpu-mode balanced      boost on, EPP=balance_power, all cores, SMT on, no cap
+#   cpu-mode performance   boost on, EPP=performance, all cores, SMT on, no cap
+#   cpu-mode default       what the system boots with (boost on, balance_performance)
+#
+# Individual knobs:
+#   cpu-mode boost on|off
+#   cpu-mode cores N       keep N physical cores (1-6) online, with their thread pairs
+#                          (e.g. 2 = CPUs 0,1,2,3)
+#   cpu-mode smt on|off    hyperthreading (2 threads per core)
+#   cpu-mode maxfreq MHz   cap clock speed, e.g. 2000; "max" removes the cap
+#   cpu-mode epp VALUE     performance | balance_performance | balance_power | power
+#   cpu-mode status        show current settings (no sudo needed)
+set -e
+C=/sys/devices/system/cpu
+NCORES=6
+
+status() {
+    local online epp smax
+    online=$(cat $C/online)
+    epp=$(cat $C/cpu0/cpufreq/energy_performance_preference)
+    smax=$(( $(cat $C/cpu0/cpufreq/scaling_max_freq) / 1000 ))
+    echo "boost:      $( [ "$(cat $C/cpufreq/boost)" = 1 ] && echo on || echo off)"
+    echo "EPP:        $epp"
+    echo "SMT:        $(cat $C/smt/control)"
+    echo "online:     CPUs $online"
+    echo "max freq:   $smax MHz"
+    echo "current:    $(awk '/MHz/{s+=$4;n++} END{printf "%.0f MHz avg over %d threads", s/n, n}' /proc/cpuinfo)"
+    for b in /sys/class/power_supply/BAT*; do
+        [ -f "$b/current_now" ] && awk -v i="$(cat $b/current_now)" -v v="$(cat $b/voltage_now)" -v s="$(cat $b/status)" \
+            'BEGIN{printf "battery:    %s, %.1f W\n", s, i*v/1e12}'
+    done
+}
+
+[ "${1:-status}" = status ] && { status; exit 0; }
+case "$1" in eco|balanced|performance|default|boost|cores|smt|maxfreq|epp) ;; *) sed -n '2,20p' "$0"; exit 1 ;; esac
+[ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
+
+set_boost() { echo "$1" > $C/cpufreq/boost; }
+
+set_epp() {
+    # EPP can only be changed while the governor is powersave
+    for p in $C/cpu*/cpufreq; do
+        echo powersave > "$p/scaling_governor" 2>/dev/null || true
+        echo "$1" > "$p/energy_performance_preference" 2>/dev/null || true
+    done
+}
+
+set_maxfreq() {
+    local khz
+    if [ "$1" = max ]; then khz=$(cat $C/cpu0/cpufreq/cpuinfo_max_freq); else khz=$(( $1 * 1000 )); fi
+    for p in $C/cpu*/cpufreq; do echo "$khz" > "$p/scaling_max_freq" 2>/dev/null || true; done
+}
+
+set_smt() { echo "$1" > $C/smt/control; }
+
+set_cores() {
+    local n=$1 k t smt
+    [[ "$n" =~ ^[1-6]$ ]] || { echo "cores must be 1-$NCORES"; exit 1; }
+    smt=$(cat $C/smt/control)
+    for k in $(seq 0 $((NCORES - 1))); do
+        for t in $((2*k)) $((2*k + 1)); do
+            [ "$t" = 0 ] && continue                       # cpu0 can't go offline
+            if [ "$k" -lt "$n" ]; then
+                [ $((t % 2)) = 1 ] && [ "$smt" != on ] && continue   # sibling stays off without SMT
+                echo 1 > $C/cpu$t/online
+            else
+                [ -e $C/cpu$t/online ] && echo 0 > $C/cpu$t/online 2>/dev/null || true
+            fi
+        done
+    done
+}
+
+online_cores() {   # physical cores currently online
+    local k n=0
+    for k in $(seq 0 $((NCORES - 1))); do
+        { [ "$k" = 0 ] || [ "$(cat $C/cpu$((2*k))/online)" = 1 ]; } && n=$((n + 1))
+    done
+    echo $n
+}
+
+all_on() { set_smt on; set_cores $NCORES; }
+
+case "$1" in
+    eco)         set_boost 0; set_smt on; set_cores "${2:-2}"; set_epp power; set_maxfreq 2400 ;;
+    balanced)    all_on; set_boost 1; set_epp balance_power; set_maxfreq max ;;
+    performance) all_on; set_boost 1; set_epp performance; set_maxfreq max ;;
+    default)     all_on; set_boost 1; set_epp balance_performance; set_maxfreq max ;;
+    boost)       set_boost "$( [ "$2" = on ] && echo 1 || echo 0)" ;;
+    cores)       set_cores "$2" ;;
+    smt)         n=$(online_cores); set_smt "$2"; set_cores "$n" ;;   # keep the same cores online
+    maxfreq)     set_maxfreq "$2" ;;
+    epp)         set_epp "$2" ;;
+    *)           sed -n '2,20p' "$0"; exit 1 ;;
+esac
+status

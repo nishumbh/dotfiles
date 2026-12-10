@@ -1,0 +1,4 @@
+eww/.eco
+__pycache__/
+*.bak*
+touchegg/.touchegg*.lock

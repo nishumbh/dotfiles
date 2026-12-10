@@ -1,0 +1,13 @@
+#!/bin/sh
+# Super eco: no animations (picom off), no desktop widgets, bar updates 4x less often.
+#   super-eco [on|off|toggle]    stays on across logins until turned off. CPU settings are separate (cpu-mode).
+FLAG=$HOME/.config/eww/.eco
+want=${1:-toggle}
+[ "$want" = toggle ] && { [ -e "$FLAG" ] && want=off || want=on; }
+case $want in
+    on)  touch "$FLAG"; pkill -u "$(id -u)" -x picom; msg="Super eco ON" ;;
+    off) rm -f "$FLAG"; pgrep -u "$(id -u)" -x picom >/dev/null || i3-msg -q 'exec --no-startup-id picom'; msg="Super eco OFF" ;;
+    *)   echo "usage: super-eco [on|off|toggle]"; exit 1 ;;
+esac
+setsid -f "$HOME/.config/eww/launch.sh" >/dev/null 2>&1
+notify-send "$msg" 2>/dev/null || true

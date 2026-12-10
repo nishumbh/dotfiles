@@ -1,0 +1,35 @@
+#!/bin/bash
+# Apply power settings for the current charger state.
+#   on battery: cpu-mode eco, PCIe ASPM powersave, screen 60 Hz
+#   plugged in: cpu-mode balanced, PCIe ASPM default, screen 144 Hz
+# Run automatically by power-auto.service (on boot and whenever the charger is
+# plugged in or unplugged). `power-auto --display` sets only the refresh rate, no root
+# needed (i3 runs it at login).
+# The live copy is /usr/local/bin/power-auto (root-owned); edit there or re-run power-auto-setup.
+AC=$(cat /sys/class/power_supply/ACAD/online)
+USER_NAME=nish
+
+display() {
+    local rate
+    rate=$( [ "$AC" = 1 ] && echo 144 || echo 60 )
+    if [ "$EUID" -eq 0 ]; then
+        runuser -u "$USER_NAME" -- env DISPLAY=:0 XAUTHORITY=/run/lightdm/$USER_NAME/xauthority \
+            xrandr --output eDP --mode 1920x1080 --rate "$rate" 2>/dev/null || true
+    else
+        xrandr --output eDP --mode 1920x1080 --rate "$rate" 2>/dev/null || true
+    fi
+}
+
+if [ "$1" = --display ]; then display; exit 0; fi
+[ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
+
+if [ "$AC" = 1 ]; then
+    /usr/local/bin/cpu-mode balanced >/dev/null
+    echo default > /sys/module/pcie_aspm/parameters/policy 2>/dev/null || true
+    logger -t power-auto "charger connected: balanced"
+else
+    /usr/local/bin/cpu-mode eco 4 >/dev/null
+    echo powersave > /sys/module/pcie_aspm/parameters/policy 2>/dev/null || true
+    logger -t power-auto "on battery: eco"
+fi
+display

@@ -1,0 +1,16 @@
+* {
+  background-color: transparent;
+  text-color: #DCD8E4;
+}
+window { width: 40%; background-color: #20202E; border: 2px; border-color: #C9A24A; border-radius: 10px; }
+mainbox { padding: 12px; spacing: 10px; children: [ inputbar, message, listview ]; }
+inputbar { background-color: #2B2A3B; border-radius: 8px; padding: 8px 12px; spacing: 10px; children: [ prompt, entry ]; }
+prompt { text-color: #A897BC; }
+entry { placeholder: "Search"; placeholder-color: #7D7791; }
+message { padding: 8px; }
+textbox { text-color: #DCD8E4; }
+listview { lines: 8; columns: 1; spacing: 4px; scrollbar: false; }
+element { padding: 6px 10px; border-radius: 6px; spacing: 10px; }
+element selected { background-color: #685878; }
+element-icon { size: 1.2em; }
+element-text { text-color: inherit; vertical-align: 0.5; }

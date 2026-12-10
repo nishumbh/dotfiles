@@ -1,0 +1,28 @@
+#!/bin/sh
+# Change volume or brightness and show a small popup.
+#   osd volume up|down|mute        osd brightness up|down
+case "$1 $2" in
+    "volume up"|"volume down")
+        v=$(pactl get-sink-volume @DEFAULT_SINK@ | grep -om1 '[0-9]*%' | head -1 | tr -d %)
+        [ "$2" = up ] && v=$((v + 5)) || v=$((v - 5))
+        [ $v -gt 100 ] && v=100; [ $v -lt 0 ] && v=0
+        pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ $v% ;;
+    "volume mute")      pactl set-sink-mute @DEFAULT_SINK@ toggle ;;
+    "brightness up")    brightnessctl -q set 5%+ ;;
+    "brightness down")  brightnessctl -q -n 600 set 5%- ;;      # -n: never fully black
+    "volume get")       ;;
+    "brightness get")   brightnessctl -m | cut -d, -f4 | tr -d %; exit ;;
+    *) echo "usage: osd volume up|down|mute|get ; osd brightness up|down|get"; exit 1 ;;
+esac
+if [ "$1" = volume ]; then
+    v=$(pactl get-sink-volume @DEFAULT_SINK@ | grep -om1 '[0-9]*%' | head -1 | tr -d %)
+    pactl get-sink-mute @DEFAULT_SINK@ | grep -q yes && m=true || m=false
+    [ "$2" = get ] && { echo "{\"level\":$v,\"muted\":$m}"; exit; }
+    var="vol={\"level\":$v,\"muted\":$m}"; title="Volume $v%"; [ $m = true ] && title="Muted"
+else
+    v=$("$0" brightness get); var="bright=$v"; title="Brightness $v%"
+fi
+notify-send -t 1200 -h string:x-dunst-stack-tag:osd -h int:value:$v "$title"
+# refresh the bar straight away (normal or super eco copy)
+if [ -e "$HOME/.config/eww/.eco" ]; then "$HOME/.local/bin/eww" -c "${XDG_RUNTIME_DIR}/eww-eco" update "$var"
+else "$HOME/.local/bin/eww" update "$var"; fi >/dev/null 2>&1 || true

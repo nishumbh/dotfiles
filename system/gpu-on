@@ -1,0 +1,31 @@
+#!/bin/bash
+# Turn the NVIDIA dGPU (RTX 3050, 0000:01:00.0) back on until the next reboot.
+#   gpu-on              load the driver (CUDA, nvidia-smi and compute work right away)
+#   gpu-on --restart-x  also restart the display manager so Xorg picks up the GPU
+#                       for prime-run / games (this closes your desktop session)
+# Once on, the driver still lets the GPU sleep by itself when idle.
+set -e
+GPU=0000:01:00.0
+DEV=/sys/bus/pci/devices/$GPU
+
+[ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
+
+if [ -e "$DEV/driver" ]; then
+    echo "GPU is already on (driver: $(basename "$(readlink "$DEV/driver")"))"
+else
+    echo > "$DEV/driver_override"          # remove the "no driver" block
+    modprobe nvidia
+    modprobe nvidia_modeset
+    modprobe nvidia_drm
+    modprobe nvidia_uvm
+    echo "$GPU" > /sys/bus/pci/drivers_probe 2>/dev/null || true
+    systemctl start nvidia-powerd 2>/dev/null || true
+    echo "GPU on (driver: $(basename "$(readlink "$DEV/driver")"))"
+fi
+
+if [ "$1" = "--restart-x" ]; then
+    echo "Restarting display manager..."
+    systemctl restart lightdm
+else
+    echo "For prime-run / games in your desktop, log out and back in, or run: gpu-on --restart-x"
+fi

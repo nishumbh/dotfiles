@@ -1,0 +1,29 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+#panel_window { background-color: rgba(25, 25, 36, 0.85); color: #DCD8E4; }
+#panel_window menubar, #panel_window menubar > menuitem { background: transparent; color: #DCD8E4; }
+
+#login_window, #shutdown_dialog, #restart_dialog {
+    background-color: #20202E; color: #DCD8E4;
+    border: 2px solid #C9A24A; border-radius: 14px;
+}
+#content_frame { padding: 20px 24px 12px 24px; }
+#buttonbox_frame { padding: 8px 24px 18px 24px; background: transparent; border: none; }
+
+#login_window entry {
+    background: #2B2A3B; color: #DCD8E4; caret-color: #DCD8E4;
+    border: 1px solid #4A4560; border-radius: 8px; box-shadow: none; padding: 6px 10px;
+}
+#login_window entry:focus { border-color: #A897BC; }
+#login_window button, #login_window combobox button {
+    background: #2B2A3B; color: #DCD8E4; border: 1px solid #4A4560;
+    border-radius: 8px; box-shadow: none; text-shadow: none; padding: 5px 14px;
+}
+#login_window button:hover { background: #685878; }
+#login_window #login_button { background: #A897BC; color: #191924; border-color: #A897BC; }
+#login_window infobar, #login_window infobar label { background: #46293A; color: #DCD8E4; }
+menu { background: #20202E; color: #DCD8E4; border: 1px solid #4A4560; }
+menuitem:hover { background: #685878; }
+#login_window, #shutdown_dialog, #restart_dialog { background-color: rgba(32, 32, 46, 0.96); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55); }
+#login_window entry { min-height: 24px; font-size: 10pt; }
+#panel_window { border-bottom: 2px solid #C9A24A; font-weight: bold; }

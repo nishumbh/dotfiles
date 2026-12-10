@@ -1,0 +1,14 @@
+#!/bin/sh
+# Toggle the idle timers (see idle-watch), e.g. for a muted video in a window.
+#   stay-awake [on|off|toggle|status]   (default: toggle). Resets at next login.
+state() { xset q | grep -q 'DPMS is Disabled' && echo on || echo off; }
+want=${1:-toggle}
+[ "$want" = toggle ] && { [ "$(state)" = on ] && want=off || want=on; }
+case $want in
+    on)  xset s off -dpms; msg="Stay awake ON: screen won't sleep or lock" ;;
+    off) xset s off +dpms dpms 0 0 0; msg="Stay awake OFF: screen off after 5 min idle" ;;
+    status) echo "stay-awake: $(state)"; exit ;;
+    *) echo "usage: stay-awake [on|off|toggle|status]"; exit 1 ;;
+esac
+echo "$msg"
+notify-send "$msg" 2>/dev/null || true

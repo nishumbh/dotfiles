@@ -1,0 +1,24 @@
+#!/bin/sh
+# Dim the screen as the battery runs down; restore it when you plug in.
+# Called by ~/.config/i3/scripts/status:  auto-dim <percent> <status>
+# Only acts when the battery drops into a lower step, so manual changes stick in between.
+cap=$1
+state=${XDG_RUNTIME_DIR:-/tmp}/auto-dim          # "<current step> <brightness before unplugging>"
+step=; before=
+[ -f "$state" ] && read -r step before < "$state"
+now() { brightnessctl -m | cut -d, -f4 | tr -d %; }
+
+if [ "$2" != Discharging ]; then
+    [ -n "$before" ] && brightnessctl -q set "$before%" && rm -f "$state"
+    exit 0
+fi
+if   [ "$cap" -gt 50 ]; then target=70
+elif [ "$cap" -gt 30 ]; then target=55
+elif [ "$cap" -gt 15 ]; then target=40
+else                         target=25
+fi
+[ -n "$step" ] && [ "$target" -ge "$step" ] && exit 0
+cur=$(now)
+[ -n "$before" ] || before=$cur
+[ "$cur" -gt "$target" ] && brightnessctl -q set "$target%"   # only ever dims
+echo "$target $before" > "$state"

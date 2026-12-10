@@ -1,0 +1,15 @@
+#!/bin/sh
+# Pick a project folder and jump into its own tmux session (created if needed).
+# In tmux: prefix f.   From a terminal: tmux-project [folder]
+dir=${1:-$(
+    for d in "$HOME"/Development/projects/* "$HOME"/Projects/* "$HOME"/.config/nvim "$HOME"/Development/archive/*; do
+        [ -d "$d" ] && echo "~${d#"$HOME"}"
+    done | rofi -dmenu -i -no-custom -p Project
+)}
+[ -n "$dir" ] || exit 0
+case $dir in "~"*) dir=$HOME${dir#"~"} ;; esac
+dir=$(cd "$dir" && pwd) || exit 1
+name=$(basename "$dir" | tr '. :' '___')
+tmux has-session -t "=$name" 2>/dev/null || tmux new-session -ds "$name" -c "$dir"
+if [ -n "$TMUX" ] || [ "$FROM_TMUX" = 1 ]; then tmux switch-client -t "=$name"
+else exec tmux attach -t "=$name"; fi

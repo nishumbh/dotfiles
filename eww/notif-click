@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Left-click on a dunst notification opens the panel; a click anywhere else closes it. Sleeps until clicked."""
+import os, subprocess
+from Xlib import X, display
+from Xlib.ext import xinput
+
+d = display.Display()
+root = d.screen().root
+root.change_attributes(event_mask=X.SubstructureNotifyMask)
+panel = os.path.expanduser("~/.config/eww/notif-panel")
+
+def grab(w):
+    try:
+        if (w.get_wm_class() or ("", ""))[1].lower() == "dunst":
+            for extra in (0, X.LockMask, X.Mod2Mask, X.LockMask | X.Mod2Mask):
+                w.grab_button(1, extra, False, X.ButtonReleaseMask, X.GrabModeAsync, X.GrabModeAsync, X.NONE, X.NONE)
+    except Exception:
+        pass
+
+def clicked_outside(button):
+    """True if the panel is open and this mouse click (not a scroll) landed outside it."""
+    if button in (4, 5, 6, 7):
+        return False
+    try:
+        for w in root.query_tree().children:
+            if w.get_wm_name() == "Eww - notifs" and w.get_attributes().map_state == X.IsViewable:
+                g, p = w.get_geometry(), root.query_pointer()
+                return not (g.x <= p.root_x < g.x + g.width and g.y <= p.root_y < g.y + g.height)
+    except Exception:
+        pass
+    return False
+
+# see every mouse press without taking it away from the app underneath
+d.xinput_query_version()
+root.xinput_select_events([(xinput.AllMasterDevices, xinput.RawButtonPressMask)])
+
+for w in root.query_tree().children:
+    grab(w)
+while True:
+    e = d.next_event()
+    if e.type == X.MapNotify:            # dunst restarted or showed a new window
+        grab(e.window)
+    elif e.type == X.ButtonRelease:
+        subprocess.Popen([panel, "open"])
+    elif getattr(e, "evtype", None) == xinput.RawButtonPress:
+        data = e.data
+        button = getattr(data, "detail", None)
+        if button is None and isinstance(data, (bytes, bytearray)):
+            button = int.from_bytes(data[6:10], "little")      # xXIRawEvent: deviceid, time, detail
+        if clicked_outside(button):
+            subprocess.Popen([panel, "close"])
+    d.flush()

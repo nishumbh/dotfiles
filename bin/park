@@ -1,0 +1,9 @@
+#!/bin/sh
+# Hidden workspace.  park send: hide the focused window (Alt+Shift+U).  park toggle: show/hide them (Alt+U).
+# A shown window stays parked; $mod+Shift+space puts it back into the tiling and `park send` hides it again.
+case $1 in
+    send)
+        id=$(i3-msg -t get_tree | jq 'first(.. | objects | select(.focused? == true and .window != null) | .id)')
+        [ -n "$id" ] && i3-msg "[con_id=$id] mark --add parked-$id, move scratchpad" >/dev/null ;;
+    toggle) i3-msg '[con_mark="^parked-"] scratchpad show' >/dev/null 2>&1 || notify-send "Nothing is hidden" ;;
+esac

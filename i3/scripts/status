@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+
+BLOCK="$1"
+
+case "$BLOCK" in
+
+cpu)
+  LOAD=$(awk '{print $1}' /proc/loadavg)
+  echo "CPU $LOAD"
+  ;;
+
+gpu)
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total \
+      --format=csv,noheader,nounits 2>/dev/null |
+      awk -F, '{
+                printf "GPU %d%% | %dC | %.1f/%.1fG\n", $1, $2, $3/1024, $4/1024
+            }'
+  else
+    echo "GPU N/A"
+  fi
+  ;;
+
+amd)
+  AMD_GPU=""
+
+  for card in /sys/class/drm/card[0-9]*; do
+    [ -f "$card/device/vendor" ] || continue
+
+    if [ "$(cat "$card/device/vendor")" = "0x1002" ]; then
+      AMD_GPU="$card/device/gpu_busy_percent"
+      break
+    fi
+  done
+
+  if [ -r "$AMD_GPU" ]; then
+    UTIL=$(cat "$AMD_GPU")
+    echo "AMD ${UTIL}%"
+  else
+    echo "AMD N/A"
+  fi
+  ;;
+memory)
+  free | awk '/Mem:/ {
+            printf "RAM %.0f%%\n", $3/$2*100
+        }'
+  ;;
+
+disk)
+  df -P / | awk 'NR==2 {
+            gsub("%", "", $5)
+            printf "DISK %s%%\n", $5
+        }'
+  ;;
+
+battery)
+  BAT="/sys/class/power_supply/BAT1"
+
+  if [ -d "$BAT" ]; then
+    CAP=$(cat "$BAT/capacity")
+    STATE=$(cat "$BAT/status")
+    "$HOME/.local/bin/auto-dim" "$CAP" "$STATE" >/dev/null 2>&1
+
+    case "$STATE" in
+    Charging) ICON="CHG" ;;
+    Full) ICON="FULL" ;;
+    *) ICON="BAT" ;;
+    esac
+
+    echo "$ICON $CAP%"
+
+    # Low-battery notifications. This block runs every few seconds, so the
+    # last threshold notified is remembered in a state file so that each
+    # threshold fires only once per discharge cycle.
+    STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/i3-battery-notify"
+    LAST=$(cat "$STATE_FILE" 2>/dev/null || echo 100)
+
+    if [ "$STATE" = "Discharging" ]; then
+      if [ "$CAP" -lt 5 ]; then
+        LEVEL=5
+      elif [ "$CAP" -lt 10 ]; then
+        LEVEL=10
+      elif [ "$CAP" -lt 15 ]; then
+        LEVEL=15
+      elif [ "$CAP" -lt 30 ]; then
+        LEVEL=30
+      else
+        LEVEL=100
+      fi
+
+      if [ "$LEVEL" -lt "$LAST" ]; then
+        if [ "$LEVEL" -eq 30 ]; then
+          notify-send -u normal -i battery-low \
+            "Battery low" "Battery at ${CAP}%"
+        elif [ "$LEVEL" -lt 30 ]; then
+          notify-send -u critical -i battery-caution \
+            "Battery critically low" "Battery at ${CAP}% — plug in now!"
+        fi
+      fi
+      echo "$LEVEL" >"$STATE_FILE"
+    else
+      # Charging / Full / Not charging: reset so alerts fire again next time
+      echo 100 >"$STATE_FILE"
+    fi
+  else
+    echo "BAT N/A"
+  fi
+  ;;
+
+network)
+  WIFI=$(nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null |
+    awk -F: '$1=="yes" {print $2; exit}')
+
+  if [ -n "$WIFI" ]; then
+    echo "W: $WIFI"
+  else
+    IFACE=$(ip route get 1.1.1.1 2>/dev/null |
+      awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+
+    case "$IFACE" in
+    en*) echo "ETH: UP" ;;
+    *) echo "NET: DOWN" ;;
+    esac
+  fi
+  ;;
+
+clock)
+  date '+%d-%m-%Y %H:%M'
+  ;;
+
+esac

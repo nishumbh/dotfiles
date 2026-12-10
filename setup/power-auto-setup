@@ -1,0 +1,44 @@
+#!/bin/bash
+# One-time setup: switch power settings automatically when the charger is plugged in or out.
+#   power-auto-setup          install
+#   power-auto-setup --undo   remove (cpu-mode still works by hand)
+set -e
+[ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
+SRC=$(dirname "$(readlink -f "$0")")/../system
+RULE=/etc/udev/rules.d/90-power-auto.rules
+UNIT=/etc/systemd/system/power-auto.service
+
+if [ "$1" = --undo ]; then
+    systemctl disable power-auto.service 2>/dev/null || true
+    rm -f "$RULE" "$UNIT" /usr/local/bin/power-auto
+    systemctl daemon-reload; udevadm control --reload
+    echo "Removed automatic switching."
+    exit 0
+fi
+
+# Scripts that run as root must not be writable by your user account: install root-owned copies
+for f in cpu-mode power-auto; do
+    install -o root -g root -m 755 "$SRC/$f" /usr/local/bin/$f
+done
+
+cat > "$UNIT" <<'EOF'
+[Unit]
+Description=Apply power settings for charger state
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/power-auto
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > "$RULE" <<'EOF'
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", RUN+="/usr/bin/systemctl start --no-block power-auto.service"
+EOF
+
+systemctl daemon-reload
+systemctl enable power-auto.service
+udevadm control --reload
+systemctl start power-auto.service
+echo "Installed. Now: $(/usr/local/bin/cpu-mode | sed -n '2p;4p') — unplug/plug the charger to test."

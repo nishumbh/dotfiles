@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Screen off after 5 min, lock after 2 h, sleep after 2.5 h of real idleness.
+Audio playing, a focused fullscreen window or `stay-awake on` all count as activity."""
+import fcntl, json, os, subprocess, time
+from Xlib import display
+from Xlib.ext import screensaver  # noqa: F401
+
+SCREEN_OFF, LOCK, SLEEP, TICK = 300, 7200, 9000, 20
+
+def out(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=10,
+                          env={**os.environ, "LC_ALL": "C"}).stdout
+
+def audio_playing():
+    return any("Corked: no" in s and "Mute: no" in s
+               for s in out("pactl", "list", "sink-inputs").split("Sink Input #")[1:])
+
+def fullscreen_focused():
+    stack = [json.loads(out("i3-msg", "-t", "get_tree"))]
+    while stack:
+        n = stack.pop()
+        if n.get("focused"):
+            return n.get("window") is not None and n.get("fullscreen_mode") == 1
+        stack += n["nodes"] + n["floating_nodes"]
+    return False
+
+def busy():
+    try:
+        return "DPMS is Disabled" in out("xset", "q") or audio_playing() or fullscreen_focused()
+    except Exception:
+        return True                       # if unsure, don't sleep
+
+class Idle:
+    def __init__(self, now):
+        self.floor, self.last, self.done = now, now, set()
+
+    def step(self, now, x_idle, is_busy):
+        """Return the actions that are due now."""
+        if now - self.last > TICK * 3 or is_busy:     # just resumed, or something is playing
+            self.floor = now
+        self.last = now
+        idle = min(x_idle, now - self.floor)
+        due = []
+        for name, after in (("off", SCREEN_OFF), ("lock", LOCK), ("sleep", SLEEP)):
+            if idle < after:
+                self.done.discard(name)
+            elif name not in self.done:
+                self.done.add(name)
+                due.append(name)
+        return due
+
+ACTIONS = {"off": ["xset", "dpms", "force", "off"],
+           "lock": ["loginctl", "lock-session"],
+           "sleep": ["systemctl", "suspend"]}      # xss-lock locks first
+
+def main():
+    lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "idle-watch.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    d = display.Display()
+    root = d.screen().root
+    # turn X's own timers off; DPMS stays enabled so the screen can still be switched off
+    subprocess.run(["xset", "s", "off"])
+    subprocess.run(["xset", "dpms", "0", "0", "0"])
+    state = Idle(time.time())
+    while True:
+        time.sleep(TICK)
+        x_idle = root.screensaver_query_info().idle / 1000
+        for action in state.step(time.time(), x_idle, busy()):
+            subprocess.run(ACTIONS[action])
+
+if __name__ == "__main__":
+    main()

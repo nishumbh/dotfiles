@@ -1,0 +1,16 @@
+#!/bin/bash
+# Bluetooth radio on/off (no sudo needed).
+#   bt          show status
+#   bt on       turn on
+#   bt off      turn off (radio fully powered down, saves battery)
+#   bt toggle   switch between on and off
+state() { rfkill list bluetooth | grep -q 'Soft blocked: yes' && echo off || echo on; }
+
+case "${1:-status}" in
+    on)     rfkill unblock bluetooth; sleep 1; bluetoothctl power on >/dev/null 2>&1 || true ;;
+    off)    bluetoothctl power off >/dev/null 2>&1 || true; rfkill block bluetooth ;;
+    toggle) [ "$(state)" = on ] && exec "$0" off || exec "$0" on ;;
+    status) ;;
+    *)      sed -n '2,6p' "$0"; exit 1 ;;
+esac
+echo "Bluetooth: $(state)"

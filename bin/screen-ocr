@@ -1,0 +1,11 @@
+#!/bin/sh
+# Drag a box on screen; the text inside goes to the clipboard.  Alt+Shift+T
+command -v tesseract >/dev/null || { notify-send "Copy text: tesseract is not installed" "Run: pkexec dnf install tesseract"; exit 1; }
+tmp=$(mktemp --suffix=.png) || exit 1
+trap 'rm -f "$tmp"' EXIT
+maim -s -u "$tmp" || exit 0                                  # Esc cancels
+command -v magick >/dev/null && magick "$tmp" -resize 300% -colorspace gray "$tmp"
+text=$(tesseract "$tmp" - -l eng 2>/dev/null | sed '/^[[:space:]]*$/d')
+[ -n "$text" ] || { notify-send "Copy text: no text found"; exit 0; }
+printf '%s' "$text" | xsel -b -i
+notify-send "Text copied" "$(printf '%s' "$text" | head -c 200 | sed 's/&/\&amp;/g; s/</\&lt;/g')"

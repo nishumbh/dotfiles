@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Music widget backend (MPRIS over D-Bus).  media listen | play-pause | next | previous | open"""
+import hashlib, json, os, subprocess, sys, time, urllib.parse
+from gi.repository import Gio, GLib
+
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+ART = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "eww-art")
+PREFIX = "org.mpris.MediaPlayer2."
+
+def call(name, path, iface, method, args=None):
+    return bus.call_sync(name, path, iface, method, args, None, Gio.DBusCallFlags.NONE, 800, None)
+
+def current():
+    """The most relevant player: playing before paused, this laptop before the phone."""
+    names = call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames").unpack()[0]
+    found = []
+    for n in names:
+        if not n.startswith(PREFIX):
+            continue
+        try:
+            p = call(n, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "GetAll",
+                     GLib.Variant("(s)", (PREFIX + "Player",))).unpack()[0]
+        except GLib.Error:
+            continue
+        if p.get("Metadata", {}).get("xesam:title"):
+            rank = (p.get("PlaybackStatus") != "Playing", "kdeconnect" in n)
+            found.append((rank, n, p))
+    return min(found, key=lambda f: f[:2])[1:] if found else (None, None)
+
+def art(url):
+    if url.startswith("file://"):
+        path = urllib.parse.unquote(urllib.parse.urlparse(url).path)
+        return path if os.path.isfile(path) else ""
+    if not url.startswith(("https://", "http://")):
+        return ""
+    path = os.path.join(ART, hashlib.sha1(url.encode()).hexdigest())
+    if not os.path.exists(path):
+        os.makedirs(ART, mode=0o700, exist_ok=True)
+        subprocess.run(["curl", "-sfL", "--proto", "=http,https", "-m", "5", "--max-filesize", "5000000",
+                        "-o", path, "--", url])
+    return path if os.path.exists(path) else ""
+
+def clock(us):
+    s = int(us // 1_000_000)
+    return f"{s // 60}:{s % 60:02d}"
+
+def state():
+    _, p = current()
+    if not p:
+        return {"on": False, "playing": False, "title": "Nothing playing", "artist": "", "art": "", "pos": 0, "time": ""}
+    m = p["Metadata"]
+    length, pos = m.get("mpris:length", 0), p.get("Position", 0)
+    return {"on": True, "playing": p.get("PlaybackStatus") == "Playing",
+            "title": m["xesam:title"], "artist": ", ".join(m.get("xesam:artist", [])),
+            "art": art(m.get("mpris:artUrl", "")),
+            "pos": round(min(100, 100 * pos / length)) if length > 0 else 0,
+            "time": f"{clock(pos)} / {clock(length)}" if length > 0 else ""}
+
+def windows():
+    stack = [json.loads(subprocess.run(["i3-msg", "-t", "get_tree"], capture_output=True, text=True).stdout)]
+    while stack:
+        n = stack.pop()
+        if n.get("window"):
+            yield n
+        stack += n["nodes"] + n["floating_nodes"]
+
+def show():
+    """Jump to whatever is playing: ask the player to select its tab, then focus its window."""
+    name, p = current()
+    if not name or "kdeconnect" in name:      # on the phone: nothing to open here
+        return
+    try:
+        call(name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise")
+        time.sleep(0.4)                       # Firefox switches tabs asynchronously
+    except GLib.Error:
+        pass
+    app = name[len(PREFIX):].split(".")[0].lower()          # e.g. "firefox", "spotify"
+    title = p["Metadata"]["xesam:title"].lower()
+    mine = [w for w in windows() if app in (w.get("window_properties", {}).get("class") or "").lower()]
+    if mine:
+        best = max(mine, key=lambda w: (title in (w.get("name") or "").lower(), bool(w.get("urgent"))))
+        subprocess.run(["i3-msg", f"[con_id={best['id']}] focus"], stdout=subprocess.DEVNULL)
+
+cmd = sys.argv[1] if len(sys.argv) > 1 else "listen"
+if cmd == "listen":
+    last = None
+    while True:
+        try:
+            line = json.dumps(state())
+            if line != last:
+                print(line, flush=True)
+                last = line
+        except GLib.Error:
+            pass
+        time.sleep(1 if last and '"playing": true' in last else 3)
+elif cmd == "open":
+    show()
+else:
+    method = {"play-pause": "PlayPause", "next": "Next", "previous": "Previous"}[cmd]
+    name, _ = current()
+    if name:
+        call(name, "/org/mpris/MediaPlayer2", PREFIX + "Player", method)

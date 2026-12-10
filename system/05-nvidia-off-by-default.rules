@@ -1,0 +1,3 @@
+# Keep the NVIDIA dGPU unbound (powered off) at boot unless /etc/gpu-on-at-boot exists.
+# Change it with `gpu-mode on|off`. `gpu-on` still turns it on until the next reboot.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030000", TEST!="/etc/gpu-on-at-boot", ATTR{driver_override}="none", ATTR{power/control}="auto"
